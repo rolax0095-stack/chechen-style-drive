@@ -1,0 +1,223 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>ЧЕЧЕН STYLE DRIVE SIMULATOR</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#101820;font-family:Arial;color:white;touch-action:none}
+#hud{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none}
+.panel{background:#101820cc;padding:12px;border-radius:12px}
+#speed{font-size:30px;font-weight:bold}
+#controls{position:absolute;bottom:20px;left:0;right:0;display:flex;justify-content:space-between;padding:15px}
+.group{display:flex;gap:12px;align-items:end}
+button{border:1px solid #ffffff55;background:#172b3ddd;color:white;border-radius:16px;min-width:65px;height:65px;font-size:15px;font-weight:bold;touch-action:none}
+button:active{background:#397cbd}
+#steer button{width:75px}
+</style>
+</head>
+<body>
+<div id="hud">
+ <div class="panel"><b>CHECHEN STYLE DRIVE</b><br>GARAGE: PRIORA 2</div>
+ <div class="panel"><span id="speed">0</span> км/ч<br><span id="gear">N</span></div>
+</div>
+<div id="controls">
+ <div class="group" id="steer">
+  <button id="left">◀</button><button id="right">▶</button>
+ </div>
+ <div class="group">
+  <button id="brake">ТОРМОЗ</button>
+  <button id="gas">ГАЗ</button>
+ </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
+<script>
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x91b6d2);
+scene.fog=new THREE.Fog(0x91b6d2,70,260);
+
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,500);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+renderer.shadowMap.enabled=true;
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xffffff,0x59606b,2));
+const sun=new THREE.DirectionalLight(0xffffff,2);
+sun.position.set(-30,60,30);
+sun.castShadow=true;
+scene.add(sun);
+
+function mat(color,rough=.7){
+ return new THREE.MeshStandardMaterial({color,roughness:rough});
+}
+
+const ground=new THREE.Mesh(
+ new THREE.PlaneGeometry(500,500),mat(0x555b52)
+);
+ground.rotation.x=-Math.PI/2;
+ground.position.y=-.12;
+scene.add(ground);
+
+const road=new THREE.Mesh(
+ new THREE.PlaneGeometry(18,500),mat(0x25282c)
+);
+road.rotation.x=-Math.PI/2;
+road.position.y=-.08;
+scene.add(road);
+
+for(let z=-240;z<250;z+=12){
+ const line=new THREE.Mesh(
+  new THREE.PlaneGeometry(.18,5),mat(0xe8e5c9)
+ );
+ line.rotation.x=-Math.PI/2;
+ line.position.set(0,-.045,z);
+ scene.add(line);
+}
+
+for(let i=0;i<55;i++){
+ let x=(i%2?1:-1)*(16+Math.random()*35);
+ let z=-230+i*9;
+ let h=8+Math.random()*22;
+ const b=new THREE.Mesh(
+  new THREE.BoxGeometry(8,h,8),
+  mat([0x9b9587,0xb6a58e,0x777e84,0xc0b8a5][i%4])
+ );
+ b.position.set(x,h/2,z);
+ b.castShadow=true;
+ scene.add(b);
+}
+
+const car=new THREE.Group();
+scene.add(car);
+
+const bodyMat=mat(0xb9c2c8,.35);
+
+function box(parent,w,h,d,x,y,z,material){
+ const m=new THREE.Mesh(
+  new THREE.BoxGeometry(w,h,d),material
+ );
+ m.position.set(x,y,z);
+ m.castShadow=true;
+ m.receiveShadow=true;
+ parent.add(m);
+ return m;
+}
+
+box(car,2.05,.58,4.35,0,.85,0,bodyMat);
+box(car,1.78,.65,2.15,0,1.43,-.25,mat(0x9baab4,.35));
+box(car,1.8,.12,2.2,0,1.78,-.25,mat(0x242c33,.3));
+box(car,1.92,.17,.35,0,1.1,2.17,mat(0x555b60));
+
+for(const x of [-.65,.65]){
+ box(car,.5,.18,.12,x,1.15,2.35,mat(0xffffff,.25));
+ box(car,.5,.18,.12,x,1.15,-2.2,mat(0xb51e1e,.3));
+}
+
+const wheels=[];
+for(const x of [-1.04,1.04]){
+ for(const z of [-1.4,1.4]){
+  const pivot=new THREE.Group();
+  pivot.position.set(x,.55,z);
+  car.add(pivot);
+
+  const tire=new THREE.Mesh(
+   new THREE.CylinderGeometry(.43,.43,.28,24),
+   mat(0x17191b)
+  );
+  tire.rotation.z=Math.PI/2;
+  pivot.add(tire);
+
+  const rim=new THREE.Mesh(
+   new THREE.CylinderGeometry(.25,.25,.3,16),
+   mat(0xaeb6bd,.35)
+  );
+  rim.rotation.z=Math.PI/2;
+  pivot.add(rim);
+  wheels.push({pivot,tire});
+ }
+}
+
+const glass=mat(0x253d4d,.2);
+box(car,1.5,.48,.06,0,1.48,.84,glass);
+box(car,1.5,.48,.06,0,1.48,-1.34,glass);
+
+let speed=0;
+let steer=0;
+let angle=0;
+
+const keys={
+ gas:false,brake:false,left:false,right:false
+};
+
+function bind(id,key){
+ const el=document.getElementById(id);
+ el.addEventListener('pointerdown',e=>{
+  e.preventDefault();
+  keys[key]=true;
+  el.setPointerCapture(e.pointerId);
+ });
+ ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>{
+  el.addEventListener(ev,()=>keys[key]=false);
+ });
+}
+
+bind('gas','gas');
+bind('brake','brake');
+bind('left','left');
+bind('right','right');
+
+const clock=new THREE.Clock();
+
+function animate(){
+ requestAnimationFrame(animate);
+
+ const dt=Math.min(clock.getDelta(),.04);
+
+ if(keys.gas)speed+=12*dt;
+ if(keys.brake)speed-=20*dt;
+
+ speed*=Math.pow(.985,dt*60);
+ speed=Math.max(-8,Math.min(48,speed));
+
+ steer=(keys.left?1:0)-(keys.right?1:0);
+ angle-=steer*speed*.012*dt;
+
+ car.rotation.y=angle;
+ car.position.x-=Math.sin(angle)*speed*dt;
+ car.position.z-=Math.cos(angle)*speed*dt;
+
+ wheels.forEach((w,i)=>{
+  w.tire.rotation.x-=speed*dt*2.5;
+  if(i<2)w.pivot.rotation.y=steer*.35;
+ });
+
+ camera.position.set(
+  car.position.x+Math.sin(angle)*8,
+  5.2,
+  car.position.z+Math.cos(angle)*8
+ );
+ camera.lookAt(car.position.x,1,car.position.z);
+
+ document.getElementById('speed').textContent=
+  Math.round(Math.abs(speed)*3.6);
+
+ document.getElementById('gear').textContent=
+  speed<-.2?'R':speed<.2?'N':'D';
+
+ renderer.render(scene,camera);
+}
+
+animate();
+
+addEventListener('resize',()=>{
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>
