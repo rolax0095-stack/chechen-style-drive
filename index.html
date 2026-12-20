@@ -3,158 +3,147 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>ЧЕЧЕН STYLE DRIVE SIMULATOR</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;overflow:hidden;background:#101820;font-family:Arial;color:white;touch-action:none}
+body{margin:0;overflow:hidden;background:#9bbbd0;color:white;font-family:Arial;touch-action:none}
 canvas{display:block}
 #hud{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none}
-.panel{background:#101820cc;padding:10px 14px;border:1px solid #ffffff33;border-radius:12px}
-#speed{font-size:27px;font-weight:bold}
-#controls{position:absolute;bottom:22px;left:0;right:0;display:flex;justify-content:space-between;align-items:end;padding:0 18px}
-.group{display:flex;gap:12px;align-items:end}
-button{border:1px solid #ffffff55;background:#18232ddd;color:white;border-radius:18px;width:68px;height:68px;font-size:25px;font-weight:bold;touch-action:none}
-button:active{background:#8294a8}
-.pedal{width:75px;height:85px;font-size:15px}
-#title{position:absolute;top:75px;left:12px;font-size:12px;color:#ddd}
+.panel{background:#101820dc;border:1px solid #ffffff44;border-radius:12px;padding:10px 13px}
+#speed{font-size:26px;font-weight:bold}
+#controls{position:absolute;bottom:22px;left:0;right:0;display:flex;justify-content:space-between;padding:0 15px;align-items:end}
+.group{display:flex;gap:10px}
+button{width:66px;height:66px;border-radius:17px;border:1px solid #ffffff66;background:#17232de8;color:white;font-size:25px;font-weight:bold;touch-action:none}
+.pedal{width:72px;height:82px;font-size:14px}
+#status{position:absolute;top:100px;left:12px;background:#17232ddd;padding:8px 12px;border-radius:8px;font-size:12px}
+#error{display:none;position:absolute;top:35%;left:8%;width:84%;padding:20px;background:#151515;color:white;border:1px solid red;border-radius:12px}
 </style>
 </head>
 <body>
 <div id="hud">
- <div class="panel"><div>ЧЕЧЕН STYLE DRIVE</div><small>ГРОЗНЫЙ • FREE DRIVE</small></div>
+ <div class="panel">ЧЕЧЕН STYLE DRIVE<br><small>ГРОЗНЫЙ • SILVER EDITION</small></div>
  <div class="panel" style="text-align:right"><div id="speed">0 км/ч</div><small id="gear">N</small></div>
 </div>
-<div id="title">LADA PRIORA 2 • SILVER EDITION</div>
+<div id="status">LADA PRIORA 2 • FREE DRIVE</div>
+<div id="error"></div>
 <div id="controls">
  <div class="group">
-  <button id="left">◀</button>
-  <button id="right">▶</button>
+  <button id="left">◀</button><button id="right">▶</button>
  </div>
  <div class="group">
   <button class="pedal" id="brake">ТОРМОЗ</button>
   <button class="pedal" id="gas">ГАЗ</button>
  </div>
 </div>
-
 <script type="module">
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import * as THREE from 'https://unpkg.com/three@0.160.0/build/three.module.js';
 
+try {
 const scene=new THREE.Scene();
-scene.background=new THREE.Color(0x91b6d0);
-scene.fog=new THREE.Fog(0x91b6d0,90,330);
+scene.background=new THREE.Color(0x9dbbd0);
+scene.fog=new THREE.Fog(0x9dbbd0,100,360);
 
-const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,600);
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,700);
 const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setSize(innerWidth,innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
 renderer.shadowMap.enabled=true;
-renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xdceeff,0x59604d,2));
-const sun=new THREE.DirectionalLight(0xffffff,2.4);
+scene.add(new THREE.HemisphereLight(0xffffff,0x59604b,2));
+const sun=new THREE.DirectionalLight(0xffffff,2);
 sun.position.set(-50,90,-40);
 sun.castShadow=true;
-sun.shadow.mapSize.set(2048,2048);
 scene.add(sun);
 
-const mat=(color,rough=.7,metal=0)=>new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal});
-const asphalt=mat(0x30343a),concrete=mat(0x777b7e),grass=mat(0x526c48);
-const white=mat(0xffffff),black=mat(0x11151a),silver=mat(0xaeb9c4,.25,.8);
-const glass= new THREE.MeshStandardMaterial({color:0x172b3b,metalness:.5,roughness:.18});
-const gold=mat(0xc9a75a,.3,.5);
+function material(color,metal=0,rough=.7){
+ return new THREE.MeshStandardMaterial({color,metalness:metal,roughness:rough});
+}
+const silver=material(0xb8c3cc,.75,.25);
+const black=material(0x10151a);
+const glass=material(0x152b3b,.5,.2);
+const asphalt=material(0x30343a);
+const grass=material(0x536b48);
+const concrete=material(0xc0b9a8);
 
-function box(parent,x,y,z,w,h,d,material){
- const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
- m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;
+function block(parent,x,y,z,w,h,d,m){
+ const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);
+ o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o;
 }
 
-// Земля и городские кварталы
+// Земля
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(600,600),grass);
-ground.rotation.x=-Math.PI/2;ground.position.y=-.12;ground.receiveShadow=true;scene.add(ground);
+ground.rotation.x=-Math.PI/2;ground.position.y=-.12;scene.add(ground);
 
+// Дороги Грозного
 function road(x,z,w,d){
- const r=new THREE.Mesh(new THREE.PlaneGeometry(w,d),asphalt);
- r.rotation.x=-Math.PI/2;r.position.set(x,.005,z);r.receiveShadow=true;scene.add(r);
+ const o=new THREE.Mesh(new THREE.PlaneGeometry(w,d),asphalt);
+ o.rotation.x=-Math.PI/2;o.position.set(x,.01,z);scene.add(o);
 }
 road(0,0,18,500);road(0,0,500,18);
 road(0,90,500,12);road(0,-90,500,12);
 road(90,0,12,500);road(-90,0,12,500);
 
-const lineMat=mat(0xe4dfc5);
-for(let z=-240;z<250;z+=12)box(scene,0,.025,z,.13,.025,5,lineMat);
-for(let x=-240;x<250;x+=12)box(scene,x,.025,0,5,.025,.13,lineMat);
+const line=material(0xe4e1d3);
+for(let z=-240;z<250;z+=12)block(scene,0,.03,z,.13,.025,5,line);
+for(let x=-240;x<250;x+=12)block(scene,x,.03,0,5,.025,.13,line);
 
-// Здания города
-const buildingMats=[0xb7b2a7,0x9da8ae,0xd1c9b8,0x777f89,0xc0c4c0].map(c=>mat(c));
+// Здания
+const colors=[0xbab5a8,0x9faeb5,0xd4cabb,0x7d8992,0xc0c4c0].map(c=>material(c));
 for(let x=-220;x<=220;x+=30){
  for(let z=-220;z<=220;z+=30){
   if(Math.abs(x)<20||Math.abs(z)<20||Math.abs(Math.abs(x)-90)<10||Math.abs(Math.abs(z)-90)<10)continue;
-  const h=10+Math.random()*27,w=12+Math.random()*8;
-  const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,w),buildingMats[Math.floor(Math.random()*buildingMats.length)]);
-  b.position.set(x,h/2,z);b.castShadow=true;b.receiveShadow=true;scene.add(b);
-  for(let yy=3;yy<h-2;yy+=3){
+  const h=12+Math.random()*25,w=13+Math.random()*7;
+  const b=block(scene,x,h/2,z,w,h,w,colors[Math.floor(Math.random()*colors.length)]);
+  for(let y=3;y<h-2;y+=4){
    for(let xx=-w/2+2;xx<w/2-1;xx+=3){
-    box(scene,x+xx,yy,z+w/2+.03,.9,1.2,.08,glass);
+    block(scene,x+xx,y,z+w/2+.03,.9,1.2,.06,glass);
    }
   }
  }
 }
 
-// Высотки в центре
+// Высотки центра
 for(let i=0;i<3;i++){
  const h=55+i*12,x=35+i*13,z=35;
- const tower=new THREE.Mesh(new THREE.BoxGeometry(13,h,13),mat(0x9baeb9,.25,.4));
- tower.position.set(x,h/2,z);tower.castShadow=true;scene.add(tower);
- for(let y=4;y<h-2;y+=3)box(scene,x,y,z+6.6,10,1,.1,glass);
+ block(scene,x,h/2,z,13,h,13,material(0x9eafb9,.35,.3));
+ for(let y=4;y<h-2;y+=3)block(scene,x,y,z+6.6,10,1,.08,glass);
 }
 
-// Условная мечеть с куполом и минаретами
+// Мечеть
 const mosque=new THREE.Group();mosque.position.set(-48,0,48);scene.add(mosque);
-box(mosque,0,5,0,25,10,22,mat(0xe9dfc9));
-const dome=new THREE.Mesh(new THREE.SphereGeometry(6,24,16,0,Math.PI*2,0,Math.PI/2),gold);
+block(mosque,0,5,0,25,10,22,concrete);
+const dome=new THREE.Mesh(new THREE.SphereGeometry(6,24,16,0,Math.PI*2,0,Math.PI/2),material(0xc5a75f,.5,.3));
 dome.position.y=10;mosque.add(dome);
 for(const x of [-10,10]){
- const min=new THREE.Mesh(new THREE.CylinderGeometry(1.1,.8,25,12),mat(0xe9dfc9));
+ const min=new THREE.Mesh(new THREE.CylinderGeometry(1,.8,25,12),concrete);
  min.position.set(x,12,0);mosque.add(min);
- const top=new THREE.Mesh(new THREE.ConeGeometry(1.5,4,12),gold);
+ const top=new THREE.Mesh(new THREE.ConeGeometry(1.5,4,12),material(0xc5a75f));
  top.position.set(x,26,0);mosque.add(top);
 }
 
-// Автомобиль Priora 2
+// Priora 2
 const car=new THREE.Group();scene.add(car);
 const body=new THREE.Group();car.add(body);
-
-// Нижняя часть кузова и капот
-box(body,0,1.05,0,2.05,.65,4.35,silver);
-box(body,0,1.42,1.35,1.98,.22,1.25,silver);
-box(body,0,1.42,-1.45,1.98,.22,1.05,silver);
-box(body,0,.82,2.18,2.05,.28,.16,black);
-box(body,0,.82,-2.18,2.05,.28,.16,black);
-
-// Крыша и стёкла
-box(body,0,1.92,-.05,1.65,.13,2.15,silver);
-box(body,0,1.62,-.08,1.72,.72,2.35,glass);
-box(body,0,2.02,-.08,1.55,.08,2.0,silver);
-
-// Стойки кузова
+block(body,0,1.05,0,2.05,.65,4.35,silver);
+block(body,0,1.42,1.35,1.98,.22,1.25,silver);
+block(body,0,1.42,-1.45,1.98,.22,1.05,silver);
+block(body,0,1.92,-.05,1.65,.13,2.15,silver);
+block(body,0,1.62,-.08,1.72,.72,2.35,glass);
+block(body,0,2.02,-.08,1.55,.08,2,silver);
 for(const x of [-.82,.82]){
- const pillar=mat(0x8c969f,.3,.7);
- box(body,x,1.72,.93,.12,.65,.13,pillar);
- box(body,x,1.72,-1.05,.12,.65,.13,pillar);
- box(body,x,1.68,-.05,.1,.7,.12,pillar);
+ block(body,x,1.72,.93,.12,.65,.13,silver);
+ block(body,x,1.72,-1.05,.12,.65,.13,silver);
 }
-
-// Бамперы, решётка, оптика
-box(body,0,.88,2.23,1.95,.35,.18,black);
-box(body,0,1.05,2.33,.75,.22,.06,black);
+block(body,0,.88,2.23,1.95,.35,.18,black);
+block(body,0,1.05,2.33,.75,.22,.06,black);
 for(const x of [-.72,.72]){
- box(body,x,1.13,2.30,.42,.2,.08,white);
- box(body,x,.78,-2.23,.38,.2,.08,mat(0xd42a24));
+ block(body,x,1.13,2.30,.42,.2,.08,material(0xffffff));
+ block(body,x,.78,-2.23,.38,.2,.08,material(0xd42a24));
 }
 
-// Колёса с дисками
+// Колёса и серебристые диски
 const wheels=[];
 for(const x of [-1.05,1.05]){
  for(const z of [-1.45,1.45]){
@@ -163,19 +152,14 @@ for(const x of [-1.05,1.05]){
   tire.rotation.z=Math.PI/2;wheel.add(tire);
   const rim=new THREE.Mesh(new THREE.CylinderGeometry(.27,.27,.295,16),silver);
   rim.rotation.z=Math.PI/2;wheel.add(rim);
-  const hub=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,.31,16),gold);
-  hub.rotation.z=Math.PI/2;wheel.add(hub);
   for(let a=0;a<5;a++){
    const spoke=new THREE.Mesh(new THREE.BoxGeometry(.035,.035,.43),silver);
    spoke.rotation.x=a*Math.PI/5;spoke.position.x=.16;wheel.add(spoke);
   }
-  wheels.push({wheel,x,z});
+  wheels.push({wheel,z});
  }
 }
 
-// Положение кузова
-car.position.set(0,0,0);
-let speed=0,steer=0,yaw=0;
 const keys={left:false,right:false,gas:false,brake:false};
 function bind(id,key){
  const el=document.getElementById(id);
@@ -185,13 +169,14 @@ function bind(id,key){
 }
 bind('left','left');bind('right','right');bind('gas','gas');bind('brake','brake');
 
+let speed=0,steer=0,yaw=0;
+const clock=new THREE.Clock();
+
 function animate(){
  requestAnimationFrame(animate);
  const dt=Math.min(clock.getDelta(),.04);
- const accelerating=keys.gas?1:0;
- const braking=keys.brake?1:0;
- if(accelerating)speed=Math.min(speed+23*dt,48);
- else if(braking)speed=Math.max(speed-42*dt,-10);
+ if(keys.gas)speed=Math.min(speed+23*dt,48);
+ else if(keys.brake)speed=Math.max(speed-42*dt,-10);
  else speed*=Math.pow(.985,dt*60);
  if(Math.abs(speed)<.08)speed=0;
 
@@ -203,20 +188,17 @@ function animate(){
  car.position.z+=Math.cos(yaw)*speed*dt;
 
  for(const item of wheels){
-  item.wheel.rotation.x=speed*dt*2.4;
+  item.wheel.rotation.x+=speed*dt*2.4;
   if(item.z>0)item.wheel.rotation.y=steer*.35;
  }
  document.getElementById('speed').textContent=Math.round(Math.abs(speed)*3.2)+' км/ч';
  document.getElementById('gear').textContent=speed<-.2?'R':speed<.2?'N':'D';
 
- const behind=new THREE.Vector3(-Math.sin(yaw)*8,5.2,-Math.cos(yaw)*8);
- const targetCam=car.position.clone().add(behind);
- camera.position.lerp(targetCam,.09);
+ const offset=new THREE.Vector3(-Math.sin(yaw)*8,5.2,-Math.cos(yaw)*8);
+ camera.position.lerp(car.position.clone().add(offset),.09);
  camera.lookAt(car.position.x,1.1,car.position.z);
-
  renderer.render(scene,camera);
 }
-const clock=new THREE.Clock();
 animate();
 
 addEventListener('resize',()=>{
@@ -224,6 +206,12 @@ addEventListener('resize',()=>{
  camera.updateProjectionMatrix();
  renderer.setSize(innerWidth,innerHeight);
 });
+} catch(e) {
+ const el=document.getElementById('error');
+ el.style.display='block';
+ el.textContent='Ошибка запуска 3D: '+e.message;
+ console.error(e);
+}
 </script>
 </body>
 </html>
